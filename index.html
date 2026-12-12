@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Portal de Jogos — Bernadinho, Benício & Prima</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #f8fafc;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(6, 214, 160, 0.16), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(255, 190, 11, 0.16), transparent 42%),
+        radial-gradient(circle at top, #13294b 0%, #070d1a 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 18px;
+    }
+
+    .portal-container {
+      width: 100%;
+      max-width: 1060px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .portal-header {
+      text-align: center;
+    }
+
+    .portal-badge {
+      display: inline-block;
+      background: linear-gradient(90deg, #ffbe0b, #fb5607);
+      color: #1a1200;
+      font-weight: 900;
+      font-size: 0.78rem;
+      letter-spacing: 1.5px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      box-shadow: 0 4px 14px rgba(251, 86, 7, 0.35);
+    }
+
+    .portal-header h1 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 900;
+      letter-spacing: 1px;
+      background: linear-gradient(180deg, #ffffff 25%, #ffd166 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .portal-header p {
+      color: #b8c7e0;
+      font-size: clamp(0.95rem, 2.2vw, 1.1rem);
+    }
+
+    .games-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .game-card {
+      position: relative;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-radius: 22px;
+      padding: 24px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .game-card:hover {
+      transform: translateY(-6px);
+      border-color: var(--accent, #ffd166);
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55), 0 0 28px var(--glow, rgba(255, 209, 102, 0.25));
+    }
+
+    .game-card:active {
+      transform: scale(0.98);
+    }
+
+    .card-top {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .game-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.1rem;
+      background: var(--icon-bg, rgba(255, 209, 102, 0.18));
+      border: 2px solid var(--accent, #ffd166);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .game-title {
+      font-size: 1.45rem;
+      font-weight: 900;
+      line-height: 1.2;
+      color: #ffffff;
+    }
+
+    .game-desc {
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      letter-spacing: 0.4px;
+    }
+
+    .play-btn {
+      width: 100%;
+      text-align: center;
+      padding: 13px 18px;
+      border-radius: 14px;
+      font-weight: 900;
+      font-size: 1rem;
+      letter-spacing: 0.8px;
+      background: var(--btn-bg, linear-gradient(180deg, #ffbe0b, #fb5607));
+      color: var(--btn-color, #ffffff);
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    .card-kart {
+      --accent: #ffbe0b;
+      --glow: rgba(255, 190, 11, 0.28);
+      --icon-bg: rgba(255, 190, 11, 0.16);
+      --btn-bg: linear-gradient(180deg, #ffbe0b, #fb5607);
+      --btn-color: #ffffff;
+    }
+
+    .card-amigos {
+      --accent: #06d6a0;
+      --glow: rgba(6, 214, 160, 0.28);
+      --icon-bg: rgba(6, 214, 160, 0.16);
+      --btn-bg: linear-gradient(180deg, #06d6a0, #059669);
+      --btn-color: #052e22;
+    }
+
+    .card-velha {
+      --accent: #38bdf8;
+      --glow: rgba(56, 189, 248, 0.28);
+      --icon-bg: rgba(56, 189, 248, 0.16);
+      --btn-bg: linear-gradient(180deg, #38bdf8, #0284c7);
+      --btn-color: #ffffff;
+    }
+
+    .portal-footer {
+      color: #94a3b8;
+      font-size: 0.84rem;
+      text-align: center;
+    }
+
+    @media (max-width: 860px) {
+      .games-grid {
+        grid-template-columns: 1fr;
+        max-width: 480px;
+      }
+
+      .game-card {
+        padding: 20px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="portal-container">
+    <header class="portal-header">
+      <div class="portal-badge">🎮 CENTRAL DE JOGOS</div>
+      <h1>Escolha seu Jogo!</h1>
+      <p>Bernadinho, Benício &amp; Prima — diversão no PC e no celular</p>
+    </header>
+
+    <section class="games-grid" aria-label="Lista de jogos">
+      <a href="./kart/index.html" class="game-card card-kart">
+        <div class="card-top">
+          <div class="game-icon">🏎️</div>
+          <h2 class="game-title">Super Kart — Copa Thermas</h2>
+          <p class="game-desc">
+            Corrida em pista contínua com turbo, drift, cascos e bananas! Jogue sozinho ou em tela dividida com os 3 pilotos.
+          </p>
+          <div class="tags">
+            <span class="tag">🏁 Corrida</span>
+            <span class="tag">👥 Todos Juntos</span>
+            <span class="tag">📱 Celular &amp; PC</span>
+          </div>
+        </div>
+        <div class="play-btn">JOGAR AGORA 🏁</div>
+      </a>
+
+      <a href="./Amigos/index.html" class="game-card card-amigos">
+        <div class="card-top">
+          <div class="game-icon">🏃‍♂️</div>
+          <h2 class="game-title">Aventura do Benício</h2>
+          <p class="game-desc">
+            Jogo de super plataforma com 5 fases cheias de moedas, saltos e desafios com Benício, Bernadinho e Prima.
+          </p>
+          <div class="tags">
+            <span class="tag">⭐ Plataforma</span>
+            <span class="tag">🚩 5 Fases</span>
+            <span class="tag">🪙 Moedas</span>
+          </div>
+        </div>
+        <div class="play-btn">JOGAR AGORA ⭐</div>
+      </a>
+
+      <a href="./jogo_velha/index.html" class="game-card card-velha">
+        <div class="card-top">
+          <div class="game-icon">⭕</div>
+          <h2 class="game-title">Jogo da Velha</h2>
+          <p class="game-desc">
+            O clássico desafio de X e O para partidas rápidas em 2 jogadores ou contra o computador com níveis de dificuldade.
+          </p>
+          <div class="tags">
+            <span class="tag">🧠 Estratégia</span>
+            <span class="tag">👥 2 Jogadores</span>
+            <span class="tag">🤖 vs IA</span>
+          </div>
+        </div>
+        <div class="play-btn">JOGAR AGORA ❌⭕</div>
+      </a>
+    </section>
+
+    <footer class="portal-footer">
+      Toque ou clique em qualquer cartão para abrir o jogo.
+    </footer>
+  </main>
+</body>
+</html>
