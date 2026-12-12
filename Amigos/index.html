@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aventura do Benício — Super Plataforma</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="game-shell">
+    <!-- HUD Superior -->
+    <div id="game-ui">
+        <div class="hud-left">
+            <div class="hud-pill pill-level">
+                <span>🚩 Fase:</span>
+                <strong id="level-num">1 / 5</strong>
+            </div>
+            <div class="hud-pill">
+                <span>Vidas:</span>
+                <span class="hearts" id="lives-display">❤️❤️❤️</span>
+            </div>
+        </div>
+
+        <div class="hud-center">
+            <div class="hud-pill pill-coins">
+                <span>🪙 Moedas:</span>
+                <strong><span id="coin-count">0</span> / <span id="coin-total">0</span></strong>
+            </div>
+            <div class="hud-pill pill-score">
+                <span>⭐ Pontos:</span>
+                <strong id="score-count">0</strong>
+            </div>
+        </div>
+
+        <div class="hud-right">
+            <button type="button" class="btn-hud" id="btnCharSelect" onclick="abrirSeletorPersonagem()" title="Trocar Personagem">👤 <span id="hud-char-name">Personagem</span></button>
+            <button type="button" class="btn-hud" onclick="alternarControlesTouch()" title="Mostrar/Ocultar Controles de Toque">📱 Touch</button>
+            <button type="button" class="btn-hud" onclick="reiniciarFaseAtual()">↻ Reiniciar</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Controles Touch para Celular e Tablet -->
+    <div class="touch-controls" id="touchControls">
+        <div class="touch-dpad">
+            <button type="button" class="touch-btn" id="btnTouchLeft" aria-label="Mover para Esquerda">◀</button>
+            <button type="button" class="touch-btn" id="btnTouchRight" aria-label="Mover para Direita">▶</button>
+        </div>
+        <div class="touch-actions">
+            <button type="button" class="touch-btn btn-jump" id="btnTouchJump" aria-label="Pular">
+                ▲
+                <small>PULAR</small>
+            </button>
+        </div>
+    </div>
+
+    <div class="controls-hint">
+        Mover: <span class="key-badge">←</span> <span class="key-badge">→</span> ou <span class="key-badge">A</span> <span class="key-badge">D</span> &nbsp;|&nbsp;
+        Pular / Pulo Duplo: <span class="key-badge">↑</span> <span class="key-badge">W</span> ou <span class="key-badge">Espaço</span> &nbsp;|&nbsp;
+        💡 Pule na cabeça dos monstros e chegue na bandeira no final!
+    </div>
+
+    <!-- Modal de Escolha de Personagem -->
+    <div class="overlay-modal visible" id="characterModal">
+        <div class="modal-card char-modal-card">
+            <span class="modal-icon">🎮</span>
+            <h2>Escolha seu Personagem</h2>
+            <p>Selecione quem vai encarar as 5 fases da aventura!</p>
+            <div class="char-grid">
+                <button type="button" class="char-card" data-char="bernadinho" onclick="selecionarPersonagem('bernadinho')">
+                    <img src="bernadinho_sprite.png" alt="Bernadinho" class="char-avatar">
+                    <div>
+                        <div class="char-num">Personagem 1</div>
+                        <div class="char-name">Bernadinho</div>
+                    </div>
+                </button>
+                <button type="button" class="char-card" data-char="prima" onclick="selecionarPersonagem('prima')">
+                    <img src="prima_sprite.png" alt="Prima" class="char-avatar">
+                    <div>
+                        <div class="char-num">Personagem 2</div>
+                        <div class="char-name">Prima</div>
+                    </div>
+                </button>
+                <button type="button" class="char-card" data-char="benicio" onclick="selecionarPersonagem('benicio')">
+                    <img src="benicio_sprite.png" alt="Benicio" class="char-avatar">
+                    <div>
+                        <div class="char-num">Personagem 3</div>
+                        <div class="char-name">Benicio</div>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Transição / Game Over -->
+    <div class="overlay-modal" id="overlayModal">
+        <div class="modal-card">
+            <span class="modal-icon" id="modalIcon">🎉</span>
+            <h2 id="modalTitle">Fase Concluída!</h2>
+            <p id="modalDesc">Você superou todos os obstáculos!</p>
+            <button type="button" class="btn-modal" id="modalBtn" onclick="acaoModal()">Próxima Fase ➔</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const coinCountSpan = document.getElementById('coin-count');
+const coinTotalSpan = document.getElementById('coin-total');
+const scoreCountSpan = document.getElementById('score-count');
+const levelNumSpan = document.getElementById('level-num');
+const livesDisplay = document.getElementById('lives-display');
+
+const overlayModal = document.getElementById('overlayModal');
+const modalIcon = document.getElementById('modalIcon');
+const modalTitle = document.getElementById('modalTitle');
+const modalDesc = document.getElementById('modalDesc');
+const modalBtn = document.getElementById('modalBtn');
+
+const gameShell = document.querySelector('.game-shell');
+
+function obterLarguraVisivel() {
+    return window.visualViewport ? Math.floor(window.visualViewport.width) : window.innerWidth;
+}
+
+function obterAlturaVisivel() {
+    return window.visualViewport ? Math.floor(window.visualViewport.height) : window.innerHeight;
+}
+
+function ajustarCanvas() {
+    const w = obterLarguraVisivel();
+    const h = obterAlturaVisivel();
+    canvas.width = w;
+    canvas.height = h;
+    if (gameShell) {
+        gameShell.style.width = w + 'px';
+        gameShell.style.height = h + 'px';
+    }
+}
+window.addEventListener('resize', ajustarCanvas);
+if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', ajustarCanvas);
+}
+ajustarCanvas();
+
+// Personagens Jogáveis (desenhos baseados nas fotos)
+const CHARACTERS = {
+    bernadinho: { id: 'bernadinho', name: 'Bernadinho', sprite: 'bernadinho_sprite.png', color: '#38bdf8', isCutout: true },
+    prima: { id: 'prima', name: 'Prima', sprite: 'prima_sprite.png', color: '#f472b6', isCutout: true },
+    benicio: { id: 'benicio', name: 'Benicio', sprite: 'benicio_sprite.png', color: '#22c55e', isCutout: true }
+};
+
+const characterImages = {};
+Object.values(CHARACTERS).forEach(char => {
+    const img = new Image();
+    img.src = char.sprite;
+    characterImages[char.id] = img;
+});
+
+let selectedCharacter = CHARACTERS.benicio;
+let playerImage = characterImages.benicio;
+const characterModal = document.getElementById('characterModal');
+const hudCharName = document.getElementById('hud-char-name');
+
+function selecionarPersonagem(id) {
+    const char = CHARACTERS[id];
+    if (!char) return;
+    selectedCharacter = char;
+    playerImage = characterImages[char.id];
+    if (hudCharName) hudCharName.innerText = char.name;
+
+    document.querySelectorAll('.char-card').forEach(card => {
+        card.classList.toggle('selected', card.dataset.char === id);
+    });
+
+    if (characterModal) characterModal.classList.remove('visible');
+    if (!overlayModal.classList.contains('visible')) {
+        gamePaused = false;
+    }
+}
+
+function abrirSeletorPersonagem() {
+    gamePaused = true;
+    for (let k in keys) keys[k] = false;
+    if (characterModal) characterModal.classList.add('visible');
+}
+
+// Estado Global do Jogo
+const gravity = 0.68;
+const keys = {};
+let score = 0;
+let coinsCollected = 0;
+let totalCoinsInLevel = 0;
+let currentLevel = 1;
+const maxLevels = 5;
+let lives = 3;
+let gamePaused = true;
+let modalCallback = null;
+let cameraX = 0;
+let cameraY = 0;
+let worldWidth = 2400;
+let isMobileView = () => window.innerWidth <= 960 || ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+let groundY = () => {
+    // Em celulares na vertical, sobe o chão para os botões touch ficarem totalmente visíveis acima da barra do celular
+    if (canvas.width <= 720 && canvas.height > 500) {
+        return canvas.height - 135;
+    }
+    return canvas.height - 75;
+};
+
+// Partículas Visuais
+let particles = [];
+let floatingTexts = [];
+
+// Nuvens decorativas
+const clouds = [
+    { x: 120, y: 90, w: 110, speed: 0.25 },
+    { x: 480, y: 140, w: 140, speed: 0.18 },
+    { x: 920, y: 80, w: 120, speed: 0.22 },
+    { x: 1400, y: 120, w: 150, speed: 0.2 },
+    { x: 1900, y: 95, w: 130, speed: 0.24 }
+];
+
+// Jogador
+const player = {
+    x: 60,
+    y: 100,
+    width: 58,
+    height: 58,
+    vx: 0,
+    dy: 0,
+    speed: 6.2,
+    jumpPower: 15.2,
+    grounded: false,
+    jumpsLeft: 2,
+    facing: 1, // 1 = direita, -1 = esquerda
+    invincibleTimer: 0
+};
+
+// Elementos da Fase Atual
+let platforms = [];
+let coins = [];
+let enemies = [];
+let snakes = [];
+let bats = [];
+let slimes = [];
+let spikyBugs = [];
+let checkpoints = [];
+let checkpointX = 60;
+let checkpointY = 100;
+let spikes = [];
+let trampolines = [];
+let goalFlag = { x: 2200, y: 0, width: 48, height: 130 };
+
+// Construtor das 5 Fases com Desafios Progressivos
+function carregarFase(nivel) {
+    currentLevel = nivel;
+    const gy = groundY();
+    particles = [];
+    floatingTexts = [];
+    coinsCollected = 0;
+    bats = [];
+    slimes = [];
+    spikyBugs = [];
+    checkpoints = [];
+
+    checkpointX = 60;
+    checkpointY = gy - 120;
+    player.x = checkpointX;
+    player.y = checkpointY;
+    player.vx = 0;
+    player.dy = 0;
+    player.grounded = false;
+    player.jumpsLeft = 2;
+    player.invincibleTimer = 0;
+
+    if (nivel === 1) {
+        // FASE 1: Vale Verde (Introdução + Pirâmide de Espinhos + Monstros + Cobra Móvel)
+        worldWidth = 2200;
+        platforms = [
+            { x: 0, y: gy, width: 950, height: 80, type: 'ground' },
+            { x: 1070, y: gy, width: 1130, height: 80, type: 'ground' }, // Buraco no meio!
+            { x: 200, y: gy - 105, width: 130, height: 22, type: 'brick' },
+            { x: 400, y: gy - 185, width: 140, height: 22, type: 'brick' },
+            { x: 630, y: gy - 115, width: 160, height: 22, type: 'brick' },
+            { x: 960, y: gy - 90, width: 95, height: 20, type: 'movingH', minX: 930, maxX: 1040, speed: 1.8, dir: 1 },
+            { x: 1260, y: gy - 120, width: 150, height: 22, type: 'brick' },
+            { x: 1500, y: gy - 200, width: 150, height: 22, type: 'brick' },
+            { x: 1750, y: gy - 125, width: 160, height: 22, type: 'brick' }
+        ];
+
+        trampolines = [
+            { x: 1200, y: gy - 18, width: 44, height: 18, bounce: 21 }
+        ];
+
+        spikes = [
+            { x: 350, y: gy - 22, width: 32, height: 22 },
+            // Pirâmide de espinhos
+            { x: 465, y: gy - 22, width: 30, height: 22 },
+            { x: 495, y: gy - 22, width: 30, height: 22 },
+            { x: 525, y: gy - 22, width: 30, height: 22 },
+            { x: 1460, y: gy - 22, width: 60, height: 22 },
+            { x: 1680, y: gy - 22, width: 60, height: 22 }
+        ];
+
+        enemies = [
+            { x: 230, y: gy - 105 - 34, width: 34, height: 34, minX: 200, maxX: 330, speed: 1.5, direction: 1, active: true },
+            { x: 660, y: gy - 115 - 34, width: 34, height: 34, minX: 630, maxX: 790, speed: 1.8, direction: -1, active: true },
+            { x: 1300, y: gy - 34, width: 34, height: 34, minX: 1120, maxX: 1430, speed: 2.2, direction: 1, active: true },
+            { x: 1800, y: gy - 34, width: 34, height: 34, minX: 1750, maxX: 2020, speed: 2.4, direction: -1, active: true }
+        ];
+
+        snakes = [
+            { x: 650, y: gy - 26, width: 52, height: 26, minX: 580, maxX: 880, speed: 2.3, direction: 1 },
+            { x: 1550, y: gy - 200 - 26, width: 52, height: 26, minX: 1500, maxX: 1650, speed: 1.8, direction: 1 }
+        ];
+
+        coins = [
+            { x: 120, y: gy - 90, width: 22, height: 22, active: true },
+            { x: 250, y: gy - 155, width: 22, height: 22, active: true },
+            { x: 455, y: gy - 240, width: 22, height: 22, active: true },
+            { x: 700, y: gy - 165, width: 22, height: 22, active: true },
+            { x: 830, y: gy - 120, width: 22, height: 22, active: true },
+            { x: 1000, y: gy - 150, width: 22, height: 22, active: true },
+            { x: 1320, y: gy - 175, width: 22, height: 22, active: true },
+            { x: 1560, y: gy - 255, width: 22, height: 22, active: true },
+            { x: 1820, y: gy - 180, width: 22, height: 22, active: true },
+            { x: 1980, y: gy - 95, width: 22, height: 22, active: true }
+        ];
+
+        checkpoints = [
+            { x: 780, y: gy - 72, width: 32, height: 72, active: false },
+            { x: 1380, y: gy - 72, width: 32, height: 72, active: false }
+        ];
+
+        goalFlag = { x: 2080, y: gy - 140, width: 48, height: 140 };
+
+    } else if (nivel === 2) {
+        // FASE 2: Vale das Pontes Móveis (Mais plataformas móveis, trampolins e cobras rápidas)
+        worldWidth = 2500;
+        platforms = [
+            { x: 0, y: gy, width: 520, height: 80, type: 'ground' },
+            { x: 880, y: gy, width: 620, height: 80, type: 'ground' },
+            { x: 1850, y: gy, width: 650, height: 80, type: 'ground' },
+            { x: 220, y: gy - 110, width: 130, height: 22, type: 'brick' },
+            // Ponte móvel sobre o 1º abismo
+            { x: 560, y: gy - 80, width: 120, height: 22, type: 'movingH', minX: 530, maxX: 740, speed: 2.6, dir: 1 },
+            { x: 700, y: gy - 180, width: 110, height: 22, type: 'brick' },
+            { x: 1020, y: gy - 140, width: 160, height: 22, type: 'brick' },
+            { x: 1260, y: gy - 230, width: 150, height: 22, type: 'brick' },
+            // Elevadores no 2º abismo
+            { x: 1550, y: gy - 120, width: 115, height: 22, type: 'movingV', minY: gy - 240, maxY: gy - 60, speed: 2.2, dir: -1 },
+            { x: 1710, y: gy - 160, width: 115, height: 22, type: 'movingH', minX: 1680, maxX: 1820, speed: 2.5, dir: 1 },
+            { x: 2020, y: gy - 130, width: 170, height: 22, type: 'brick' }
+        ];
+
+        trampolines = [
+            { x: 460, y: gy - 18, width: 44, height: 18, bounce: 21 },
+            { x: 930, y: gy - 18, width: 44, height: 18, bounce: 22 }
+        ];
+
+        spikes = [
+            { x: 300, y: gy - 22, width: 60, height: 22 },
+            { x: 1080, y: gy - 22, width: 120, height: 22 },
+            { x: 1320, y: gy - 22, width: 90, height: 22 },
+            { x: 1960, y: gy - 22, width: 90, height: 22 },
+            { x: 2140, y: gy - 22, width: 60, height: 22 }
+        ];
+
+        enemies = [
+            { x: 240, y: gy - 110 - 34, width: 34, height: 34, minX: 220, maxX: 350, speed: 2.0, direction: 1, active: true },
+            { x: 1040, y: gy - 140 - 34, width: 34, height: 34, minX: 1020, maxX: 1180, speed: 2.3, direction: 1, active: true },
+            { x: 1280, y: gy - 230 - 34, width: 34, height: 34, minX: 1260, maxX: 1410, speed: 2.4, direction: -1, active: true },
+            { x: 2050, y: gy - 130 - 34, width: 34, height: 34, minX: 2020, maxX: 2190, speed: 2.6, direction: 1, active: true }
+        ];
+
+        snakes = [
+            { x: 960, y: gy - 26, width: 54, height: 26, minX: 890, maxX: 1070, speed: 3.0, direction: 1 },
+            { x: 2220, y: gy - 26, width: 54, height: 26, minX: 2200, maxX: 2360, speed: 3.2, direction: -1 }
+        ];
+
+        coins = [
+            { x: 270, y: gy - 165, width: 22, height: 22, active: true },
+            { x: 470, y: gy - 210, width: 22, height: 22, active: true },
+            { x: 630, y: gy - 145, width: 22, height: 22, active: true },
+            { x: 745, y: gy - 235, width: 22, height: 22, active: true },
+            { x: 940, y: gy - 220, width: 22, height: 22, active: true },
+            { x: 1090, y: gy - 195, width: 22, height: 22, active: true },
+            { x: 1325, y: gy - 285, width: 22, height: 22, active: true },
+            { x: 1595, y: gy - 270, width: 22, height: 22, active: true },
+            { x: 1755, y: gy - 220, width: 22, height: 22, active: true },
+            { x: 2095, y: gy - 185, width: 22, height: 22, active: true },
+            { x: 2280, y: gy - 110, width: 22, height: 22, active: true }
+        ];
+
+        slimes = [
+            { x: 1090, y: gy - 140 - 30, baseY: gy - 140 - 30, width: 34, height: 30, minX: 1020, maxX: 1180, speed: 1.5, direction: 1, vy: 0, jumpTimer: 45, active: true }
+        ];
+
+        checkpoints = [
+            { x: 900, y: gy - 72, width: 32, height: 72, active: false },
+            { x: 1880, y: gy - 72, width: 32, height: 72, active: false }
+        ];
+
+        goalFlag = { x: 2390, y: gy - 140, width: 48, height: 140 };
+
+    } else if (nivel === 3) {
+        // FASE 3: Desafio Mestre (Abismos aéreos, elevadores combinados e guardiões velozes)
+        worldWidth = 2700;
+        platforms = [
+            { x: 0, y: gy, width: 420, height: 80, type: 'ground' },
+            { x: 1120, y: gy, width: 520, height: 80, type: 'ground' },
+            { x: 2180, y: gy, width: 520, height: 80, type: 'ground' },
+
+            { x: 470, y: gy - 90, width: 110, height: 22, type: 'movingH', minX: 440, maxX: 650, speed: 3.1, dir: 1 },
+            { x: 700, y: gy - 170, width: 110, height: 22, type: 'movingV', minY: gy - 250, maxY: gy - 80, speed: 2.6, dir: 1 },
+            { x: 870, y: gy - 190, width: 120, height: 22, type: 'movingH', minX: 840, maxX: 1070, speed: 3.2, dir: -1 },
+
+            { x: 1230, y: gy - 135, width: 140, height: 22, type: 'brick' },
+            { x: 1440, y: gy - 225, width: 140, height: 22, type: 'brick' },
+
+            { x: 1690, y: gy - 140, width: 110, height: 22, type: 'movingH', minX: 1660, maxX: 1880, speed: 3.4, dir: 1 },
+            { x: 1930, y: gy - 180, width: 110, height: 22, type: 'movingV', minY: gy - 260, maxY: gy - 75, speed: 2.8, dir: -1 },
+
+            { x: 2300, y: gy - 130, width: 160, height: 22, type: 'brick' }
+        ];
+
+        trampolines = [
+            { x: 350, y: gy - 18, width: 44, height: 18, bounce: 22 },
+            { x: 1150, y: gy - 18, width: 44, height: 18, bounce: 22 },
+            { x: 2220, y: gy - 18, width: 44, height: 18, bounce: 22 }
+        ];
+
+        spikes = [
+            { x: 220, y: gy - 22, width: 90, height: 22 },
+            { x: 1240, y: gy - 22, width: 150, height: 22 },
+            { x: 1450, y: gy - 22, width: 120, height: 22 },
+            { x: 2300, y: gy - 22, width: 160, height: 22 }
+        ];
+
+        enemies = [
+            { x: 1250, y: gy - 135 - 34, width: 34, height: 34, minX: 1230, maxX: 1370, speed: 2.7, direction: 1, active: true },
+            { x: 1460, y: gy - 225 - 34, width: 34, height: 34, minX: 1440, maxX: 1580, speed: 2.9, direction: -1, active: true },
+            { x: 2320, y: gy - 130 - 34, width: 34, height: 34, minX: 2300, maxX: 2460, speed: 3.1, direction: 1, active: true }
+        ];
+
+        snakes = [
+            { x: 1400, y: gy - 26, width: 56, height: 26, minX: 1390, maxX: 1620, speed: 3.6, direction: 1 },
+            { x: 2470, y: gy - 26, width: 56, height: 26, minX: 2460, maxX: 2570, speed: 3.8, direction: -1 }
+        ];
+
+        coins = [
+            { x: 360, y: gy - 210, width: 22, height: 22, active: true },
+            { x: 540, y: gy - 155, width: 22, height: 22, active: true },
+            { x: 745, y: gy - 275, width: 22, height: 22, active: true },
+            { x: 950, y: gy - 255, width: 22, height: 22, active: true },
+            { x: 1290, y: gy - 195, width: 22, height: 22, active: true },
+            { x: 1500, y: gy - 285, width: 22, height: 22, active: true },
+            { x: 1770, y: gy - 215, width: 22, height: 22, active: true },
+            { x: 1975, y: gy - 285, width: 22, height: 22, active: true },
+            { x: 2230, y: gy - 225, width: 22, height: 22, active: true },
+            { x: 2370, y: gy - 195, width: 22, height: 22, active: true },
+            { x: 2520, y: gy - 110, width: 22, height: 22, active: true },
+            { x: 2560, y: gy - 110, width: 22, height: 22, active: true }
+        ];
+
+        bats = [
+            { x: 920, y: gy - 230, baseY: gy - 230, width: 42, height: 28, minX: 760, maxX: 1080, speed: 2.3, direction: 1, amp: 22, phase: 0, active: true },
+            { x: 1850, y: gy - 240, baseY: gy - 240, width: 42, height: 28, minX: 1680, maxX: 2020, speed: 2.5, direction: -1, amp: 24, phase: 1.2, active: true }
+        ];
+
+        checkpoints = [
+            { x: 1135, y: gy - 72, width: 32, height: 72, active: false },
+            { x: 2200, y: gy - 72, width: 32, height: 72, active: false }
+        ];
+
+        goalFlag = { x: 2600, y: gy - 140, width: 48, height: 140 };
+
+    } else if (nivel === 4) {
+        // FASE 4: Montanha Congelada (Morcegos, Slimes Saltadores e Besouros Espinhosos)
+        worldWidth = 2900;
+        platforms = [
+            { x: 0, y: gy, width: 500, height: 80, type: 'ground' },
+            { x: 920, y: gy, width: 580, height: 80, type: 'ground' },
+            { x: 1920, y: gy, width: 450, height: 80, type: 'ground' },
+            { x: 2560, y: gy, width: 340, height: 80, type: 'ground' },
+
+            { x: 220, y: gy - 115, width: 130, height: 22, type: 'brick' },
+            { x: 540, y: gy - 95, width: 110, height: 22, type: 'movingH', minX: 510, maxX: 700, speed: 2.9, dir: 1 },
+            { x: 730, y: gy - 175, width: 120, height: 22, type: 'brick' },
+
+            { x: 1050, y: gy - 125, width: 150, height: 22, type: 'brick' },
+            { x: 1270, y: gy - 210, width: 150, height: 22, type: 'brick' },
+
+            { x: 1550, y: gy - 115, width: 110, height: 22, type: 'movingV', minY: gy - 240, maxY: gy - 70, speed: 2.6, dir: -1 },
+            { x: 1730, y: gy - 155, width: 115, height: 22, type: 'movingH', minX: 1700, maxX: 1880, speed: 3.0, dir: 1 },
+
+            { x: 2050, y: gy - 130, width: 170, height: 22, type: 'brick' },
+            { x: 2400, y: gy - 105, width: 110, height: 22, type: 'movingV', minY: gy - 210, maxY: gy - 70, speed: 2.5, dir: 1 }
+        ];
+
+        trampolines = [
+            { x: 430, y: gy - 18, width: 44, height: 18, bounce: 22 },
+            { x: 1430, y: gy - 18, width: 44, height: 18, bounce: 22 }
+        ];
+
+        spikes = [
+            { x: 260, y: gy - 22, width: 60, height: 22 },
+            { x: 1160, y: gy - 22, width: 90, height: 22 },
+            { x: 2120, y: gy - 22, width: 90, height: 22 }
+        ];
+
+        enemies = [
+            { x: 750, y: gy - 175 - 34, width: 34, height: 34, minX: 730, maxX: 850, speed: 2.2, direction: 1, active: true },
+            { x: 1290, y: gy - 210 - 34, width: 34, height: 34, minX: 1270, maxX: 1420, speed: 2.5, direction: -1, active: true }
+        ];
+
+        snakes = [
+            { x: 2240, y: gy - 26, width: 54, height: 26, minX: 2220, maxX: 2350, speed: 3.2, direction: 1 }
+        ];
+
+        bats = [
+            { x: 640, y: gy - 210, baseY: gy - 210, width: 42, height: 28, minX: 520, maxX: 860, speed: 2.5, direction: 1, amp: 24, phase: 0, active: true },
+            { x: 1680, y: gy - 245, baseY: gy - 245, width: 42, height: 28, minX: 1520, maxX: 1880, speed: 2.8, direction: -1, amp: 28, phase: 1.5, active: true }
+        ];
+
+        slimes = [
+            { x: 1080, y: gy - 125 - 30, baseY: gy - 125 - 30, width: 34, height: 30, minX: 1050, maxX: 1200, speed: 1.6, direction: 1, vy: 0, jumpTimer: 40, active: true },
+            { x: 2080, y: gy - 130 - 30, baseY: gy - 130 - 30, width: 34, height: 30, minX: 2050, maxX: 2220, speed: 1.8, direction: -1, vy: 0, jumpTimer: 20, active: true }
+        ];
+
+        spikyBugs = [
+            { x: 1300, y: gy - 28, width: 40, height: 28, minX: 1260, maxX: 1410, speed: 2.6, direction: 1 },
+            { x: 2620, y: gy - 28, width: 40, height: 28, minX: 2570, maxX: 2740, speed: 2.8, direction: -1 }
+        ];
+
+        coins = [
+            { x: 270, y: gy - 170, width: 22, height: 22, active: true },
+            { x: 440, y: gy - 210, width: 22, height: 22, active: true },
+            { x: 610, y: gy - 155, width: 22, height: 22, active: true },
+            { x: 780, y: gy - 230, width: 22, height: 22, active: true },
+            { x: 1110, y: gy - 180, width: 22, height: 22, active: true },
+            { x: 1335, y: gy - 265, width: 22, height: 22, active: true },
+            { x: 1595, y: gy - 270, width: 22, height: 22, active: true },
+            { x: 1780, y: gy - 215, width: 22, height: 22, active: true },
+            { x: 2125, y: gy - 185, width: 22, height: 22, active: true },
+            { x: 2445, y: gy - 240, width: 22, height: 22, active: true },
+            { x: 2660, y: gy - 95, width: 22, height: 22, active: true },
+            { x: 2710, y: gy - 95, width: 22, height: 22, active: true }
+        ];
+
+        checkpoints = [
+            { x: 950, y: gy - 72, width: 32, height: 72, active: false },
+            { x: 1950, y: gy - 72, width: 32, height: 72, active: false }
+        ];
+
+        goalFlag = { x: 2790, y: gy - 140, width: 48, height: 140 };
+
+    } else {
+        // FASE 5: Fortaleza do Vulcão (Desafio Final com Todos os Bixos)
+        worldWidth = 3100;
+        platforms = [
+            { x: 0, y: gy, width: 460, height: 80, type: 'ground' },
+            { x: 960, y: gy, width: 540, height: 80, type: 'ground' },
+            { x: 1980, y: gy, width: 520, height: 80, type: 'ground' },
+            { x: 2700, y: gy, width: 400, height: 80, type: 'ground' },
+
+            { x: 500, y: gy - 95, width: 110, height: 22, type: 'movingH', minX: 470, maxX: 670, speed: 3.3, dir: 1 },
+            { x: 720, y: gy - 175, width: 105, height: 22, type: 'movingV', minY: gy - 255, maxY: gy - 80, speed: 2.8, dir: 1 },
+            { x: 840, y: gy - 190, width: 95, height: 22, type: 'brick' },
+
+            { x: 1090, y: gy - 130, width: 150, height: 22, type: 'brick' },
+            { x: 1300, y: gy - 220, width: 150, height: 22, type: 'brick' },
+
+            { x: 1540, y: gy - 110, width: 110, height: 22, type: 'movingH', minX: 1510, maxX: 1720, speed: 3.5, dir: 1 },
+            { x: 1760, y: gy - 180, width: 110, height: 22, type: 'movingH', minX: 1730, maxX: 1940, speed: 3.5, dir: -1 },
+
+            { x: 2110, y: gy - 135, width: 160, height: 22, type: 'brick' },
+            { x: 2310, y: gy - 225, width: 150, height: 22, type: 'brick' },
+            { x: 2540, y: gy - 120, width: 110, height: 22, type: 'movingV', minY: gy - 230, maxY: gy - 75, speed: 2.9, dir: -1 }
+        ];
+
+        trampolines = [
+            { x: 390, y: gy - 18, width: 44, height: 18, bounce: 22 },
+            { x: 1430, y: gy - 18, width: 44, height: 18, bounce: 22 },
+            { x: 2430, y: gy - 18, width: 44, height: 18, bounce: 22 }
+        ];
+
+        spikes = [
+            { x: 220, y: gy - 22, width: 90, height: 22 },
+            { x: 1140, y: gy - 22, width: 120, height: 22 },
+            { x: 2160, y: gy - 22, width: 120, height: 22 },
+            { x: 2800, y: gy - 22, width: 90, height: 22 }
+        ];
+
+        enemies = [
+            { x: 1320, y: gy - 220 - 34, width: 34, height: 34, minX: 1300, maxX: 1450, speed: 2.9, direction: 1, active: true },
+            { x: 2330, y: gy - 225 - 34, width: 34, height: 34, minX: 2310, maxX: 2460, speed: 3.1, direction: -1, active: true }
+        ];
+
+        snakes = [
+            { x: 1290, y: gy - 26, width: 56, height: 26, minX: 1270, maxX: 1420, speed: 3.7, direction: 1 },
+            { x: 2300, y: gy - 26, width: 56, height: 26, minX: 2290, maxX: 2420, speed: 3.8, direction: -1 }
+        ];
+
+        bats = [
+            { x: 640, y: gy - 225, baseY: gy - 225, width: 42, height: 28, minX: 490, maxX: 900, speed: 3.0, direction: 1, amp: 28, phase: 0, active: true },
+            { x: 1680, y: gy - 245, baseY: gy - 245, width: 42, height: 28, minX: 1520, maxX: 1920, speed: 3.2, direction: -1, amp: 30, phase: 1.0, active: true },
+            { x: 2600, y: gy - 250, baseY: gy - 250, width: 42, height: 28, minX: 2480, maxX: 2760, speed: 3.1, direction: 1, amp: 24, phase: 2.1, active: true }
+        ];
+
+        slimes = [
+            { x: 1120, y: gy - 130 - 30, baseY: gy - 130 - 30, width: 34, height: 30, minX: 1090, maxX: 1240, speed: 1.9, direction: 1, vy: 0, jumpTimer: 35, active: true },
+            { x: 2140, y: gy - 135 - 30, baseY: gy - 135 - 30, width: 34, height: 30, minX: 2110, maxX: 2270, speed: 2.0, direction: -1, vy: 0, jumpTimer: 15, active: true },
+            { x: 2890, y: gy - 30, baseY: gy - 30, width: 34, height: 30, minX: 2890, maxX: 2970, speed: 1.8, direction: 1, vy: 0, jumpTimer: 50, active: true }
+        ];
+
+        spikyBugs = [
+            { x: 1030, y: gy - 28, width: 40, height: 28, minX: 970, maxX: 1125, speed: 2.8, direction: 1 },
+            { x: 2050, y: gy - 28, width: 40, height: 28, minX: 1995, maxX: 2145, speed: 3.0, direction: -1 },
+            { x: 2740, y: gy - 28, width: 40, height: 28, minX: 2705, maxX: 2790, speed: 2.6, direction: 1 }
+        ];
+
+        coins = [
+            { x: 400, y: gy - 215, width: 22, height: 22, active: true },
+            { x: 560, y: gy - 160, width: 22, height: 22, active: true },
+            { x: 760, y: gy - 270, width: 22, height: 22, active: true },
+            { x: 875, y: gy - 245, width: 22, height: 22, active: true },
+            { x: 1155, y: gy - 185, width: 22, height: 22, active: true },
+            { x: 1365, y: gy - 275, width: 22, height: 22, active: true },
+            { x: 1610, y: gy - 175, width: 22, height: 22, active: true },
+            { x: 1810, y: gy - 240, width: 22, height: 22, active: true },
+            { x: 2180, y: gy - 190, width: 22, height: 22, active: true },
+            { x: 2375, y: gy - 280, width: 22, height: 22, active: true },
+            { x: 2585, y: gy - 255, width: 22, height: 22, active: true },
+            { x: 2840, y: gy - 105, width: 22, height: 22, active: true },
+            { x: 2930, y: gy - 105, width: 22, height: 22, active: true }
+        ];
+
+        checkpoints = [
+            { x: 990, y: gy - 72, width: 32, height: 72, active: false },
+            { x: 2010, y: gy - 72, width: 32, height: 72, active: false },
+            { x: 2720, y: gy - 72, width: 32, height: 72, active: false }
+        ];
+
+        goalFlag = { x: 2990, y: gy - 140, width: 48, height: 140 };
+    }
+
+    totalCoinsInLevel = coins.length;
+    atualizarHUD();
+}
+
+function atualizarHUD() {
+    coinCountSpan.innerText = coinsCollected;
+    coinTotalSpan.innerText = totalCoinsInLevel;
+    scoreCountSpan.innerText = score;
+    levelNumSpan.innerText = `${currentLevel} / ${maxLevels}`;
+    livesDisplay.innerText = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
+}
+
+function criarParticulas(x, y, cor, qtd = 10) {
+    for (let i = 0; i < qtd; i++) {
+        particles.push({
+            x: x,
+            y: y,
+            vx: (Math.random() - 0.5) * 7,
+            vy: (Math.random() - 0.7) * 7,
+            size: Math.random() * 5 + 3,
+            color: cor,
+            alpha: 1
+        });
+    }
+}
+
+function criarTextoFlutuante(x, y, texto, cor = '#facc15') {
+    floatingTexts.push({ x, y, texto, cor, alpha: 1, dy: -1.5 });
+}
+
+function exibirModal(icone, titulo, descricao, textoBotao, callback) {
+    gamePaused = true;
+    // Limpa estado das teclas para não travar movimento
+    for (let k in keys) keys[k] = false;
+    modalIcon.innerText = icone;
+    modalTitle.innerText = titulo;
+    modalDesc.innerText = descricao;
+    modalBtn.innerText = textoBotao;
+    modalCallback = callback;
+    overlayModal.classList.add('visible');
+}
+
+function acaoModal() {
+    overlayModal.classList.remove('visible');
+    gamePaused = false;
+    if (typeof modalCallback === 'function') {
+        modalCallback();
+    }
+}
+
+function reiniciarFaseAtual() {
+    lives = 3;
+    carregarFase(currentLevel);
+}
+
+function sofrerDano(motivo) {
+    if (player.invincibleTimer > 0) return;
+
+    lives--;
+    criarParticulas(player.x + player.width / 2, player.y + player.height / 2, '#ef4444', 18);
+    atualizarHUD();
+
+    if (lives <= 0) {
+        exibirModal(
+            '💀',
+            'Você Ficou Sem Vidas!',
+            `${motivo} Você fez ${score} pontos até aqui. Continue exatamente de onde parou!`,
+            'Continuar de Onde Parou ↻',
+            () => {
+                lives = 3;
+                player.x = checkpointX;
+                player.y = checkpointY;
+                player.vx = 0;
+                player.dy = 0;
+                player.jumpsLeft = 2;
+                player.invincibleTimer = 90;
+                atualizarHUD();
+            }
+        );
+    } else {
+        // Reposiciona no último checkpoint (ou início da fase) com invencibilidade temporária
+        criarTextoFlutuante(player.x, player.y - 10, '-1 Vida!', '#ef4444');
+        player.x = checkpointX;
+        player.y = checkpointY;
+        player.vx = 0;
+        player.dy = 0;
+        player.jumpsLeft = 2;
+        player.invincibleTimer = 80;
+    }
+}
+
+// -------------------------------------------------------------------------
+// RENDERIZAÇÃO DO CENÁRIO E ELEMENTOS
+// -------------------------------------------------------------------------
+function drawBackground() {
+    // Céu em gradiente dinâmico conforme a fase
+    const skyGradients = [
+        ['#38bdf8', '#bae6fd'], // Fase 1: Dia ensolarado
+        ['#6366f1', '#fde047'], // Fase 2: Entardecer dourado
+        ['#1e1b4b', '#4338ca'], // Fase 3: Noite estelar do castelo
+        ['#0c4a6e', '#bae6fd'], // Fase 4: Montanha Congelada
+        ['#450a0a', '#ea580c']  // Fase 5: Fortaleza do Vulcão
+    ];
+    const [topColor, bottomColor] = skyGradients[currentLevel - 1] || skyGradients[0];
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grad.addColorStop(0, topColor);
+    grad.addColorStop(1, bottomColor);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Montanhas ao fundo (Parallax suave)
+    const gy = groundY();
+    const mountainColors = [
+        'rgba(15, 118, 110, 0.22)',
+        'rgba(15, 118, 110, 0.22)',
+        'rgba(30, 27, 75, 0.45)',
+        'rgba(224, 242, 254, 0.35)',
+        'rgba(69, 10, 10, 0.55)'
+    ];
+    ctx.fillStyle = mountainColors[currentLevel - 1] || mountainColors[0];
+    for (let i = 0; i < 6; i++) {
+        const mx = i * 480 - (cameraX * 0.25) % 480;
+        ctx.beginPath();
+        ctx.moveTo(mx - 100, gy);
+        ctx.quadraticCurveTo(mx + 140, gy - 260, mx + 380, gy);
+        ctx.fill();
+    }
+
+    // Nuvens
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    clouds.forEach(c => {
+        c.x -= c.speed;
+        if (c.x + c.w < 0) c.x = worldWidth;
+        const cx = c.x - cameraX * 0.4;
+        ctx.beginPath();
+        ctx.arc(cx, c.y, 24, 0, Math.PI * 2);
+        ctx.arc(cx + 25, c.y - 10, 30, 0, Math.PI * 2);
+        ctx.arc(cx + 55, c.y, 24, 0, Math.PI * 2);
+        ctx.fill();
+    });
+}
+
+function drawPlatforms() {
+    const isIce = currentLevel === 4;
+    const isLava = currentLevel === 5;
+    platforms.forEach(p => {
+        if (p.type === 'ground') {
+            const alturaTerra = Math.max(p.height, canvas.height - p.y + 180);
+            // Terra/rocha preenchendo até o final da tela
+            ctx.fillStyle = isIce ? '#334155' : (isLava ? '#1c1917' : '#7c2d12');
+            ctx.fillRect(p.x, p.y, p.width, alturaTerra);
+            // Topo (grama, neve ou crosta vulcânica)
+            ctx.fillStyle = isIce ? '#e0f2fe' : (isLava ? '#dc2626' : '#22c55e');
+            ctx.fillRect(p.x, p.y, p.width, 14);
+            ctx.fillStyle = isIce ? '#7dd3fc' : (isLava ? '#f97316' : '#16a34a');
+            ctx.fillRect(p.x, p.y + 12, p.width, 4);
+        } else if (p.type === 'movingH' || p.type === 'movingV') {
+            // Plataforma tecnológica móvel
+            ctx.fillStyle = isLava ? '#b45309' : '#0284c7';
+            ctx.beginPath();
+            ctx.roundRect(p.x, p.y, p.width, p.height, 8);
+            ctx.fill();
+            ctx.fillStyle = isLava ? '#facc15' : '#38bdf8';
+            ctx.fillRect(p.x + 8, p.y + 4, p.width - 16, 5);
+        } else {
+            // Plataforma de blocos estilo tijolo
+            ctx.fillStyle = isIce ? '#475569' : (isLava ? '#292524' : '#9a3412');
+            ctx.beginPath();
+            ctx.roundRect(p.x, p.y, p.width, p.height, 6);
+            ctx.fill();
+            ctx.fillStyle = isIce ? '#bae6fd' : (isLava ? '#f97316' : '#4ade80');
+            ctx.fillRect(p.x + 2, p.y, p.width - 4, 7);
+        }
+    });
+}
+
+function drawTrampolines() {
+    trampolines.forEach(t => {
+        // Base
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(t.x + 6, t.y + 8, t.width - 12, t.height - 8);
+        // Mola vermelha/amarela no topo
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.roundRect(t.x, t.y, t.width, 9, 4);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(t.x + 8, t.y + 2, t.width - 16, 4);
+    });
+}
+
+function drawSpikes() {
+    spikes.forEach(s => {
+        const numTeeth = Math.max(1, Math.floor(s.width / 15));
+        const toothW = s.width / numTeeth;
+        for (let i = 0; i < numTeeth; i++) {
+            const tx = s.x + i * toothW;
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.moveTo(tx, s.y + s.height);
+            ctx.lineTo(tx + toothW / 2, s.y);
+            ctx.lineTo(tx + toothW, s.y + s.height);
+            ctx.closePath();
+            ctx.fill();
+
+            // Brilho metálico
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.moveTo(tx + toothW * 0.25, s.y + s.height);
+            ctx.lineTo(tx + toothW / 2, s.y + 3);
+            ctx.lineTo(tx + toothW / 2, s.y + s.height);
+            ctx.closePath();
+            ctx.fill();
+        }
+    });
+}
+
+function drawCoins() {
+    const bounce = Math.sin(Date.now() * 0.006) * 4;
+    coins.forEach(c => {
+        if (!c.active) return;
+        const cx = c.x + c.width / 2;
+        const cy = c.y + c.height / 2 + bounce;
+
+        // Halo luminoso
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, c.width * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Moeda dourada
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(cx, cy, c.width / 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Detalhe interno da moeda
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(cx - 2, cy - 5, 4, 10);
+    });
+}
+
+function drawEnemies() {
+    enemies.forEach(e => {
+        if (!e.active) return;
+        // Corpo do monstro (estilo Goomba)
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath();
+        ctx.roundRect(e.x, e.y, e.width, e.height - 5, [14, 14, 4, 4]);
+        ctx.fill();
+
+        // Pés caminhando
+        const step = Math.sin(Date.now() * 0.015) * 3;
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(e.x + 4, e.y + e.height - 6 + (step > 0 ? -2 : 0), 9, 6);
+        ctx.fillRect(e.x + e.width - 13, e.y + e.height - 6 + (step < 0 ? -2 : 0), 9, 6);
+
+        // Olhos bravos
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(e.x + 6, e.y + 9, 7, 9);
+        ctx.fillRect(e.x + e.width - 13, e.y + 9, 7, 9);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(e.x + 8, e.y + 12, 4, 5);
+        ctx.fillRect(e.x + e.width - 11, e.y + 12, 4, 5);
+    });
+}
+
+function drawSnakes() {
+    const wave = Math.sin(Date.now() * 0.012) * 3;
+    snakes.forEach(s => {
+        ctx.save();
+        // Corpo ondulado da cobra
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.roundRect(s.x, s.y + 6 + wave * 0.4, s.width, s.height - 6, 10);
+        ctx.fill();
+
+        // Listras verdes claras
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(s.x + 10, s.y + 9 + wave * 0.4, 8, 8);
+        ctx.fillRect(s.x + 26, s.y + 9 + wave * 0.4, 8, 8);
+
+        // Cabeça + Olho + Língua conforme direção
+        const headX = s.direction > 0 ? s.x + s.width - 14 : s.x;
+        ctx.fillStyle = '#166534';
+        ctx.beginPath();
+        ctx.roundRect(headX, s.y + 2, 14, s.height - 2, 7);
+        ctx.fill();
+
+        // Olho amarelo
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(s.direction > 0 ? headX + 9 : headX + 5, s.y + 9, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Língua vermelha
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (s.direction > 0) {
+            ctx.moveTo(s.x + s.width, s.y + 14);
+            ctx.lineTo(s.x + s.width + 8, s.y + 14 + wave);
+        } else {
+            ctx.moveTo(s.x, s.y + 14);
+            ctx.lineTo(s.x - 8, s.y + 14 + wave);
+        }
+        ctx.stroke();
+        ctx.restore();
+    });
+}
+
+function drawCheckpoints() {
+    const wave = Math.sin(Date.now() * 0.008) * 3;
+    checkpoints.forEach(cp => {
+        // Base
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(cp.x - 4, cp.y + cp.height - 8, 16, 8);
+        // Mastro
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(cp.x + 2, cp.y, 4, cp.height);
+        // Bandeira (cinza se inativo, ciano/dourado se ativo)
+        ctx.fillStyle = cp.active ? '#38bdf8' : '#94a3b8';
+        ctx.beginPath();
+        ctx.moveTo(cp.x + 6, cp.y + 4);
+        ctx.lineTo(cp.x + 34, cp.y + 15 + (cp.active ? wave : 0));
+        ctx.lineTo(cp.x + 6, cp.y + 28);
+        ctx.closePath();
+        ctx.fill();
+        if (cp.active) {
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(cp.x + 4, cp.y, 5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    });
+}
+
+function drawBats() {
+    const flap = Math.sin(Date.now() * 0.022) * 8;
+    bats.forEach(b => {
+        if (!b.active) return;
+        const cx = b.x + b.width / 2;
+        const cy = b.y + b.height / 2;
+
+        // Asas batendo
+        ctx.fillStyle = '#6d28d9';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(b.x - 6, cy - 10 + flap);
+        ctx.lineTo(b.x + 8, cy + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(b.x + b.width + 6, cy - 10 + flap);
+        ctx.lineTo(b.x + b.width - 8, cy + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Corpo do morcego
+        ctx.fillStyle = '#4c1d95';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 12, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Orelhas pontudas
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, cy - 6);
+        ctx.lineTo(cx - 5, cy - 16);
+        ctx.lineTo(cx - 1, cy - 8);
+        ctx.moveTo(cx + 8, cy - 6);
+        ctx.lineTo(cx + 5, cy - 16);
+        ctx.lineTo(cx + 1, cy - 8);
+        ctx.fill();
+
+        // Olhos brilhantes
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(cx - 6, cy - 3, 4, 4);
+        ctx.fillRect(cx + 2, cy - 3, 4, 4);
+    });
+}
+
+function drawSlimes() {
+    slimes.forEach(s => {
+        if (!s.active) return;
+        const stretch = s.vy < 0 ? 4 : (s.vy > 0 ? -2 : 0);
+        ctx.fillStyle = '#06b6d4';
+        ctx.beginPath();
+        ctx.roundRect(s.x, s.y - stretch, s.width, s.height + stretch, [16, 16, 6, 6]);
+        ctx.fill();
+
+        // Brilho gelatinoso
+        ctx.fillStyle = '#67e8f9';
+        ctx.beginPath();
+        ctx.arc(s.x + 10, s.y + 9 - stretch * 0.5, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Olhos
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(s.x + 8, s.y + 12 - stretch * 0.5, 5, 6);
+        ctx.fillRect(s.x + s.width - 13, s.y + 12 - stretch * 0.5, 5, 6);
+    });
+}
+
+function drawSpikyBugs() {
+    spikyBugs.forEach(bug => {
+        // Casco blindado
+        ctx.fillStyle = '#7c2d12';
+        ctx.beginPath();
+        ctx.roundRect(bug.x, bug.y + 7, bug.width, bug.height - 7, [14, 14, 4, 4]);
+        ctx.fill();
+
+        // Espinhos no casco (indica que não pode pular em cima!)
+        ctx.fillStyle = '#f97316';
+        for (let i = 0; i < 3; i++) {
+            const sx = bug.x + 6 + i * 11;
+            ctx.beginPath();
+            ctx.moveTo(sx, bug.y + 9);
+            ctx.lineTo(sx + 4, bug.y - 2);
+            ctx.lineTo(sx + 8, bug.y + 9);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Olhos vermelhos
+        const eyeX = bug.direction > 0 ? bug.x + bug.width - 11 : bug.x + 5;
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(eyeX, bug.y + 14, 6, 5);
+    });
+}
+
+function drawGoalFlag() {
+    const g = goalFlag;
+    // Base do mastro
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(g.x - 10, g.y + g.height - 12, 28, 12);
+
+    // Mastro dourado
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(g.x, g.y, 8, g.height);
+
+    // Esfera no topo
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(g.x + 4, g.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bandeira tremulando
+    const wave = Math.sin(Date.now() * 0.008) * 5;
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.moveTo(g.x + 8, g.y + 8);
+    ctx.lineTo(g.x + 56, g.y + 24 + wave);
+    ctx.lineTo(g.x + 8, g.y + 44);
+    ctx.closePath();
+    ctx.fill();
+}
+
+function drawPlayer() {
+    // Pisca quando invencível após dano
+    if (player.invincibleTimer > 0 && Math.floor(player.invincibleTimer / 4) % 2 === 0) {
+        return;
+    }
+
+    ctx.save();
+    if (playerImage.complete && playerImage.naturalWidth > 0) {
+        // Mantém a proporção original do desenho alinhado aos pés do jogador
+        const aspect = playerImage.naturalWidth / playerImage.naturalHeight;
+        const drawH = player.height + 8;
+        const drawW = drawH * aspect;
+        const drawX = player.x + (player.width - drawW) / 2;
+        const drawY = player.y + player.height - drawH;
+
+        if (player.facing === -1) {
+            ctx.translate(drawX + drawW, drawY);
+            ctx.scale(-1, 1);
+            ctx.drawImage(playerImage, 0, 0, drawW, drawH);
+        } else {
+            ctx.drawImage(playerImage, drawX, drawY, drawW, drawH);
+        }
+    } else {
+        // Fallback estilizado
+        ctx.fillStyle = selectedCharacter ? selectedCharacter.color : '#ef4444';
+        ctx.beginPath();
+        ctx.roundRect(player.x, player.y, player.width, player.height, 10);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+function drawParticlesAndTexts() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.25;
+        pt.alpha -= 0.025;
+        if (pt.alpha <= 0) {
+            particles.splice(i, 1);
+            continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = pt.alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.dy;
+        ft.alpha -= 0.02;
+        if (ft.alpha <= 0) {
+            floatingTexts.splice(i, 1);
+            continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = ft.alpha;
+        ctx.font = '800 18px Outfit, sans-serif';
+        ctx.fillStyle = ft.cor;
+        ctx.fillText(ft.texto, ft.x, ft.y);
+        ctx.restore();
+    }
+}
+
+// -------------------------------------------------------------------------
+// LÓGICA DE FÍSICA, COLISÃO E JOGABILIDADE
+// -------------------------------------------------------------------------
+function realizarPulo() {
+    if (gamePaused) return;
+    if (player.grounded || player.jumpsLeft > 0) {
+        const isDoubleJump = !player.grounded;
+        player.dy = isDoubleJump ? -player.jumpPower * 0.88 : -player.jumpPower;
+        player.grounded = false;
+        player.jumpsLeft--;
+        criarParticulas(
+            player.x + player.width / 2,
+            player.y + player.height,
+            isDoubleJump ? '#38bdf8' : '#e2e8f0',
+            8
+        );
+    }
+}
+
+function update() {
+    if (gamePaused) return;
+
+    if (player.invincibleTimer > 0) {
+        player.invincibleTimer--;
+    }
+
+    // 1. Atualização das plataformas móveis
+    platforms.forEach(p => {
+        if (p.type === 'movingH') {
+            p.x += p.speed * p.dir;
+            if (p.x < p.minX || p.x + p.width > p.maxX) p.dir *= -1;
+        } else if (p.type === 'movingV') {
+            p.y += p.speed * p.dir;
+            if (p.y < p.minY || p.y > p.maxY) p.dir *= -1;
+        }
+    });
+
+    // 2. Movimentação Horizontal do Jogador (Setas ou A/D)
+    const moveRight = keys['ArrowRight'] || keys['KeyD'];
+    const moveLeft = keys['ArrowLeft'] || keys['KeyA'];
+
+    if (moveRight) {
+        player.vx = player.speed;
+        player.facing = 1;
+    } else if (moveLeft) {
+        player.vx = -player.speed;
+        player.facing = -1;
+    } else {
+        player.vx *= 0.75;
+        if (Math.abs(player.vx) < 0.1) player.vx = 0;
+    }
+
+    player.x += player.vx;
+
+    // 3. Gravidade Vertical
+    const prevBottom = player.y + player.height;
+    player.dy += gravity;
+    player.y += player.dy;
+
+    // 4. Colisão Precisa com Plataformas (apenas ao cair por cima)
+    player.grounded = false;
+    const hitMarginX = 12; // Margem lateral da imagem para colisão justa
+    platforms.forEach(p => {
+        const withinX = (player.x + player.width - hitMarginX > p.x) && (player.x + hitMarginX < p.x + p.width);
+        const landedOnTop = (prevBottom <= p.y + 12) && (player.y + player.height >= p.y) && (player.dy >= 0);
+
+        if (withinX && landedOnTop) {
+            player.dy = 0;
+            player.y = p.y - player.height;
+            player.grounded = true;
+            player.jumpsLeft = 2;
+
+            // Acompanha plataforma móvel horizontal
+            if (p.type === 'movingH') {
+                player.x += p.speed * p.dir;
+            }
+        }
+    });
+
+    // 5. Colisão com Trampolins (Molas)
+    trampolines.forEach(t => {
+        if (player.x + player.width - 10 > t.x &&
+            player.x + 10 < t.x + t.width &&
+            player.y + player.height >= t.y &&
+            player.y + player.height <= t.y + t.height + 14 &&
+            player.dy >= 0) {
+            player.dy = -t.bounce;
+            player.grounded = false;
+            player.jumpsLeft = 1;
+            criarParticulas(t.x + t.width / 2, t.y, '#facc15', 14);
+            criarTextoFlutuante(t.x, t.y - 10, 'BOING!', '#38bdf8');
+        }
+    });
+
+    // 6. Queda em Abismo
+    if (player.y > canvas.height + 80) {
+        sofrerDano('Você caiu no abismo!');
+        return;
+    }
+
+    // 7. Movimentação e Colisão com Inimigos (Pular na cabeça derrota o monstro!)
+    enemies.forEach(e => {
+        if (!e.active) return;
+        e.x += e.speed * e.direction;
+        if (e.x <= e.minX || e.x + e.width >= e.maxX) {
+            e.direction *= -1;
+        }
+
+        // Caixa de colisão ajustada
+        if (player.x + player.width - 14 > e.x &&
+            player.x + 14 < e.x + e.width &&
+            player.y + player.height > e.y &&
+            player.y + 10 < e.y + e.height) {
+
+            // Verifica se o jogador veio caindo por cima da cabeça do inimigo
+            const stomped = (player.dy > 0) && (prevBottom <= e.y + 18);
+            if (stomped) {
+                e.active = false;
+                player.dy = -12.5; // Quica ao derrotar o inimigo
+                player.jumpsLeft = 1;
+                score += 100;
+                atualizarHUD();
+                criarParticulas(e.x + e.width / 2, e.y + e.height / 2, '#f97316', 16);
+                criarTextoFlutuante(e.x, e.y, '+100', '#4ade80');
+            } else {
+                sofrerDano('Um monstro te acertou!');
+            }
+        }
+    });
+
+    // 8. Movimentação e Colisão com as Cobras
+    snakes.forEach(s => {
+        s.x += s.speed * s.direction;
+        if (s.x <= s.minX || s.x + s.width >= s.maxX) {
+            s.direction *= -1;
+        }
+
+        if (player.x + player.width - 14 > s.x &&
+            player.x + 14 < s.x + s.width &&
+            player.y + player.height - 6 > s.y &&
+            player.y + 12 < s.y + s.height) {
+            sofrerDano('A cobra te pegou!');
+        }
+    });
+
+    // 8.5. Movimentação e Colisão com Morcegos Voadores (Pular na cabeça derrota!)
+    bats.forEach(b => {
+        if (!b.active) return;
+        b.x += b.speed * b.direction;
+        if (b.x <= b.minX || b.x + b.width >= b.maxX) {
+            b.direction *= -1;
+        }
+        b.phase += 0.06;
+        b.y = b.baseY + Math.sin(b.phase) * b.amp;
+
+        if (player.x + player.width - 12 > b.x &&
+            player.x + 12 < b.x + b.width &&
+            player.y + player.height > b.y &&
+            player.y + 10 < b.y + b.height) {
+            const stomped = (player.dy > 0) && (prevBottom <= b.y + 18);
+            if (stomped) {
+                b.active = false;
+                player.dy = -13;
+                player.jumpsLeft = 1;
+                score += 150;
+                atualizarHUD();
+                criarParticulas(b.x + b.width / 2, b.y + b.height / 2, '#a855f7', 16);
+                criarTextoFlutuante(b.x, b.y, '+150', '#c084fc');
+            } else {
+                sofrerDano('Um morcego te acertou!');
+            }
+        }
+    });
+
+    // 8.6. Movimentação e Colisão com Slimes Saltadores (Pular na cabeça derrota!)
+    slimes.forEach(s => {
+        if (!s.active) return;
+        s.x += s.speed * s.direction;
+        if (s.x <= s.minX || s.x + s.width >= s.maxX) {
+            s.direction *= -1;
+        }
+        if (s.y >= s.baseY) {
+            s.y = s.baseY;
+            s.vy = 0;
+            s.jumpTimer--;
+            if (s.jumpTimer <= 0) {
+                s.vy = -10.5;
+                s.jumpTimer = 55;
+            }
+        } else {
+            s.vy += 0.55;
+        }
+        s.y += s.vy;
+        if (s.y > s.baseY) {
+            s.y = s.baseY;
+            s.vy = 0;
+        }
+
+        if (player.x + player.width - 14 > s.x &&
+            player.x + 14 < s.x + s.width &&
+            player.y + player.height > s.y &&
+            player.y + 10 < s.y + s.height) {
+            const stomped = (player.dy > 0) && (prevBottom <= s.y + 18);
+            if (stomped) {
+                s.active = false;
+                player.dy = -13;
+                player.jumpsLeft = 1;
+                score += 150;
+                atualizarHUD();
+                criarParticulas(s.x + s.width / 2, s.y + s.height / 2, '#06b6d4', 16);
+                criarTextoFlutuante(s.x, s.y, '+150', '#67e8f9');
+            } else {
+                sofrerDano('Um slime saltador te pegou!');
+            }
+        }
+    });
+
+    // 8.7. Movimentação e Colisão com Besouros Espinhosos (Não pode pisar!)
+    spikyBugs.forEach(bug => {
+        bug.x += bug.speed * bug.direction;
+        if (bug.x <= bug.minX || bug.x + bug.width >= bug.maxX) {
+            bug.direction *= -1;
+        }
+
+        if (player.x + player.width - 14 > bug.x &&
+            player.x + 14 < bug.x + bug.width &&
+            player.y + player.height - 4 > bug.y &&
+            player.y + 12 < bug.y + bug.height) {
+            sofrerDano('Você encostou no besouro espinhoso!');
+        }
+    });
+
+    // 8.8. Ativação de Checkpoints
+    checkpoints.forEach(cp => {
+        if (!cp.active &&
+            player.x + player.width > cp.x &&
+            player.x < cp.x + cp.width &&
+            player.y + player.height > cp.y &&
+            player.y < cp.y + cp.height) {
+            cp.active = true;
+            checkpointX = cp.x;
+            checkpointY = cp.y - player.height + cp.height - 4;
+            criarParticulas(cp.x + cp.width / 2, cp.y + 16, '#38bdf8', 18);
+            criarTextoFlutuante(cp.x - 20, cp.y - 12, 'CHECKPOINT!', '#38bdf8');
+        }
+    });
+
+    // 9. Colisão com Espinhos
+    spikes.forEach(s => {
+        if (player.x + player.width - 16 > s.x &&
+            player.x + 16 < s.x + s.width &&
+            player.y + player.height - 4 > s.y &&
+            player.y + 14 < s.y + s.height) {
+            sofrerDano('Você tocou nos espinhos!');
+        }
+    });
+
+    // 10. Coleta de Moedas
+    coins.forEach(c => {
+        if (c.active &&
+            player.x + player.width - 8 > c.x &&
+            player.x + 8 < c.x + c.width &&
+            player.y + player.height - 8 > c.y &&
+            player.y + 8 < c.y + c.height) {
+            c.active = false;
+            coinsCollected++;
+            score += 50;
+            atualizarHUD();
+            criarParticulas(c.x + c.width / 2, c.y + c.height / 2, '#facc15', 12);
+            criarTextoFlutuante(c.x, c.y, '+50', '#facc15');
+        }
+    });
+
+    // 11. Chegada na Bandeira Final da Fase
+    if (player.x + player.width - 10 > goalFlag.x &&
+        player.x + 10 < goalFlag.x + goalFlag.width &&
+        player.y + player.height > goalFlag.y) {
+
+        score += 250;
+        atualizarHUD();
+        criarParticulas(goalFlag.x, goalFlag.y + 20, '#22c55e', 25);
+
+        if (currentLevel < maxLevels) {
+            exibirModal(
+                '🎉',
+                `Fase ${currentLevel} Concluída!`,
+                `Excelente! Você coletou ${coinsCollected}/${totalCoinsInLevel} moedas e somou ${score} pontos. Prepare-se para a Fase ${currentLevel + 1}!`,
+                `Avançar para Fase ${currentLevel + 1} ➔`,
+                () => carregarFase(currentLevel + 1)
+            );
+        } else {
+            exibirModal(
+                '🏆',
+                'Parabéns! Você Zerou o Jogo!',
+                `Você venceu todas as ${maxLevels} fases com ${score} pontos!`,
+                'Jogar Novamente desde o Início ↻',
+                () => {
+                    score = 0;
+                    lives = 3;
+                    carregarFase(1);
+                }
+            );
+        }
+    }
+
+    // 12. Limites do Mundo e Câmera Suave (Horizontal e Vertical para telas de celular)
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.width > worldWidth) player.x = worldWidth - player.width;
+
+    const targetCamX = Math.max(0, Math.min(worldWidth - canvas.width, player.x - canvas.width * 0.35));
+    cameraX += (targetCamX - cameraX) * 0.12;
+
+    // Em telas baixas (ex: celular na horizontal), acompanha o pulo verticalmente para não cortar plataformas altas
+    const gy = groundY();
+    const minVisibleTop = 90;
+    let targetCamY = 0;
+    if (player.y < minVisibleTop + 40) {
+        targetCamY = player.y - (minVisibleTop + 40);
+    } else if (canvas.height < 480 && player.y < gy - 140) {
+        targetCamY = (player.y - (gy - 140)) * 0.65;
+    }
+    cameraY += (targetCamY - cameraY) * 0.14;
+}
+
+function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    drawBackground();
+
+    ctx.save();
+    ctx.translate(-cameraX, -cameraY);
+
+    drawPlatforms();
+    drawTrampolines();
+    drawSpikes();
+    drawCheckpoints();
+    drawGoalFlag();
+    drawCoins();
+    drawEnemies();
+    drawSnakes();
+    drawBats();
+    drawSlimes();
+    drawSpikyBugs();
+    drawPlayer();
+    drawParticlesAndTexts();
+
+    ctx.restore();
+
+    update();
+    requestAnimationFrame(animate);
+}
+
+// Eventos de Teclado
+window.addEventListener('keydown', e => {
+    if ((e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') && !keys[e.code]) {
+        realizarPulo();
+    }
+    keys[e.code] = true;
+});
+
+window.addEventListener('keyup', e => {
+    keys[e.code] = false;
+});
+
+// Controles Touch para Celular / Tablet (Suporte a Multi-Touch Simultâneo)
+function alternarControlesTouch() {
+    const tc = document.getElementById('touchControls');
+    if (tc) {
+        tc.classList.toggle('force-show');
+    }
+}
+
+function configurarBotaoDirecionalTouch(idBotao, keyCode) {
+    const btn = document.getElementById(idBotao);
+    if (!btn) return;
+
+    const ativar = (e) => {
+        if (e.cancelable) e.preventDefault();
+        keys[keyCode] = true;
+        btn.classList.add('pressed');
+    };
+
+    const desativar = (e) => {
+        if (e && e.cancelable) e.preventDefault();
+        keys[keyCode] = false;
+        btn.classList.remove('pressed');
+    };
+
+    btn.addEventListener('touchstart', ativar, { passive: false });
+    btn.addEventListener('touchend', desativar, { passive: false });
+    btn.addEventListener('touchcancel', desativar, { passive: false });
+
+    btn.addEventListener('mousedown', ativar);
+    btn.addEventListener('mouseup', desativar);
+    btn.addEventListener('mouseleave', desativar);
+}
+
+function configurarBotaoPuloTouch(idBotao) {
+    const btn = document.getElementById(idBotao);
+    if (!btn) return;
+
+    const pular = (e) => {
+        if (e.cancelable) e.preventDefault();
+        btn.classList.add('pressed');
+        realizarPulo();
+    };
+
+    const soltar = (e) => {
+        if (e && e.cancelable) e.preventDefault();
+        btn.classList.remove('pressed');
+    };
+
+    btn.addEventListener('touchstart', pular, { passive: false });
+    btn.addEventListener('touchend', soltar, { passive: false });
+    btn.addEventListener('touchcancel', soltar, { passive: false });
+
+    btn.addEventListener('mousedown', pular);
+    btn.addEventListener('mouseup', soltar);
+    btn.addEventListener('mouseleave', soltar);
+}
+
+configurarBotaoDirecionalTouch('btnTouchLeft', 'ArrowLeft');
+configurarBotaoDirecionalTouch('btnTouchRight', 'ArrowRight');
+configurarBotaoPuloTouch('btnTouchJump');
+
+// Recalcula posição da fase caso o celular gire entre retrato e paisagem
+let ultimoHeight = window.innerHeight;
+window.addEventListener('resize', () => {
+    if (Math.abs(window.innerHeight - ultimoHeight) > 60) {
+        ultimoHeight = window.innerHeight;
+        carregarFase(currentLevel);
+    }
+});
+
+// Inicializa na Fase 1
+carregarFase(1);
+animate();
+</script>
+</body>
+</html>

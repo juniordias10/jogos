@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo da Velha</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link href="jogoVelha.css" rel="stylesheet">
+</head>
+
+<body>
+    <main class="game-container">
+        <header class="game-header">
+            <div class="badge-tag">CLÁSSICO</div>
+            <h1>Jogo da Velha</h1>
+        </header>
+
+        <!-- Seletor de Modo de Jogo -->
+        <section class="mode-selector" aria-label="Modo de Jogo">
+            <button type="button" class="mode-btn active" id="btnModo2P" onclick="selecionarModo(false)">
+                👥 2 Jogadores
+            </button>
+            <button type="button" class="mode-btn" id="btnModoCPU" onclick="selecionarModo(true)">
+                🤖 vs Computador
+            </button>
+        </section>
+
+        <!-- Seletor de Dificuldade (visível apenas contra o computador) -->
+        <section class="difficulty-selector hidden" id="painelDificuldade" aria-label="Dificuldade do Computador">
+            <button type="button" class="diff-btn" data-diff="facil" onclick="selecionarDificuldade('facil')">Fácil</button>
+            <button type="button" class="diff-btn active" data-diff="medio" onclick="selecionarDificuldade('medio')">Médio</button>
+            <button type="button" class="diff-btn" data-diff="impossivel" onclick="selecionarDificuldade('impossivel')">Impossível</button>
+        </section>
+
+        <!-- Placar -->
+        <section class="scoreboard" aria-label="Placar do Jogo">
+            <div class="score-card player-x active-turn" id="card-j1">
+                <span class="score-symbol">X</span>
+                <span class="score-name">Jogador 1</span>
+                <strong class="score-value" id="placarX">0</strong>
+            </div>
+            <div class="score-card ties">
+                <span class="score-symbol">＝</span>
+                <span class="score-name">Velha</span>
+                <strong class="score-value" id="placarVelha">0</strong>
+            </div>
+            <div class="score-card player-o" id="card-j2">
+                <span class="score-symbol">0</span>
+                <span class="score-name" id="nomeJogador2">Jogador 2</span>
+                <strong class="score-value" id="placarO">0</strong>
+            </div>
+        </section>
+
+        <!-- Indicador de Vez / Status -->
+        <div class="status-banner" id="statusBanner">
+            <span class="status-dot"></span>
+            <p id="jogador">Vez do Jogador 1 (X)</p>
+        </div>
+
+        <!-- Tabuleiro 3x3 -->
+        <div class="board">
+            <p>
+                <input type="button" value="-" onclick="btn1()" nome="txt1" id="txt1" aria-label="Casa 1">
+                <input type="button" value="-" onclick="btn2()" nome="txt2" id="txt2" aria-label="Casa 2">
+                <input type="button" value="-" onclick="btn3()" nome="txt3" id="txt3" aria-label="Casa 3">
+            </p>
+            <p>
+                <input type="button" value="-" onclick="btn4()" nome="txt4" id="txt4" aria-label="Casa 4">
+                <input type="button" value="-" onclick="btn5()" nome="txt5" id="txt5" aria-label="Casa 5">
+                <input type="button" value="-" onclick="btn6()" nome="txt6" id="txt6" aria-label="Casa 6">
+            </p>
+            <p>
+                <input type="button" value="-" onclick="btn7()" nome="txt7" id="txt7" aria-label="Casa 7">
+                <input type="button" value="-" onclick="btn8()" nome="txt8" id="txt8" aria-label="Casa 8">
+                <input type="button" value="-" onclick="btn9()" nome="txt9" id="txt9" aria-label="Casa 9">
+            </p>
+        </div>
+
+        <!-- Ações -->
+        <div class="actions">
+            <button type="button" class="btn-action btn-restart" onclick="reiniciarPartida()">
+                Novo Jogo
+            </button>
+            <button type="button" class="btn-action btn-reset-score" onclick="zerarPlacar()">
+                Zerar Placar
+            </button>
+        </div>
+    </main>
+
+    <script src="jogoVelha.js"></script>
+</body>
+
+</html>
